@@ -1,12 +1,21 @@
- // Estado inicial del juego (Guardado en localStorage)
-const DEFAULT_STATE = {
+ const DEFAULT_STATE = {
   username: '',
   polygon_wallet: '',
-  scrap: 100,
-  volts: 10.00, // Saldo inicial de prueba
+  level: 1,
+  xp: 0,
+  scrap: 120,
+  volts: 10.00,
+  masterpiece: 0,
+  unlocked: {
+    scrap: true,
+    solar: false,
+    screws: true,
+    batteries: false,
+    microchips: false
+  },
   inv: {
     raw_scrap: 10,
-    solar_energy: 10,
+    solar_energy: 5,
     screws: 0,
     batteries: 0,
     microchips: 0
@@ -17,109 +26,182 @@ const DEFAULT_STATE = {
   },
   usedTX: [],
   marketOrders: [
-    { id: 1, seller: 'RoboTrader99', item: 'screws', qty: 5, price: 2.5 },
-    { id: 2, seller: 'CyberMiner', item: 'batteries', qty: 2, price: 4.0 },
-    { id: 3, seller: 'MechKing', item: 'microchips', qty: 1, price: 8.5 }
+    { id: 1, seller: 'BotMaster_01', item: 'solar_energy', qty: 10, price: 1.5 },
+    { id: 2, seller: 'RoboTrader', item: 'screws', qty: 5, price: 2.5 },
+    { id: 3, seller: 'CyberForge', item: 'batteries', qty: 2, price: 4.5 }
   ]
 };
 
-let state = JSON.parse(localStorage.getItem('botcraft_save')) || null;
+let state = JSON.parse(localStorage.getItem('botcraft_cw_save')) || null;
+let cycleTick = 0;
 
 function saveState() {
-  localStorage.setItem('botcraft_save', JSON.stringify(state));
+  localStorage.setItem('botcraft_cw_save', JSON.stringify(state));
   renderUI();
 }
 
-// Inicio rápido
+function showToast(text) {
+  const toast = document.getElementById('toast-msg');
+  toast.textContent = text;
+  toast.classList.remove('hidden');
+  clearTimeout(window.toastTimer);
+  window.toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+}
+
+function addXP(amount) {
+  state.xp += amount;
+  const needed = state.level * 100;
+  if (state.xp >= needed) {
+    state.xp -= needed;
+    state.level += 1;
+    state.scrap += state.level * 50;
+    showToast(`🎉 ¡Subiste a Nivel ${state.level}! +${state.level * 50} ⚙️`);
+  }
+}
+
+// Inicio
 document.getElementById('btn-start').addEventListener('click', () => {
   const name = document.getElementById('username-input').value.trim();
   if (!name) {
-    document.getElementById('auth-msg').textContent = 'Escribe un nombre para entrar.';
+    document.getElementById('auth-msg').textContent = 'Escribe un nombre para tu operador.';
     return;
   }
-  state = { ...DEFAULT_STATE, username: name };
+  state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  state.username = name;
   saveState();
   initGame();
 });
 
 document.getElementById('btn-reset').addEventListener('click', () => {
-  if (confirm('¿Seguro que quieres reiniciar tu partida local?')) {
-    localStorage.removeItem('botcraft_save');
+  if (confirm('¿Reiniciar tu fábrica local desde cero?')) {
+    localStorage.removeItem('botcraft_cw_save');
     location.reload();
   }
 });
 
-// Pestañas
-document.querySelectorAll('.tab-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
-    btn.classList.add('active');
-    document.getElementById(btn.dataset.tab).classList.remove('hidden');
-  });
-});
+// Modales
+function openModal(id) {
+  closeModals();
+  document.getElementById(id).classList.remove('hidden');
+}
+function closeModals() {
+  document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
+}
 
-// Recolección manual y mejora de robots
-function collectManual(type) {
-  state.inv[type] += 1;
-  state.scrap += 1;
+// Desbloquear Parcelas
+function unlockPlot(plotKey, reqLevel, cost) {
+  if (state.level < reqLevel) {
+    showToast(`🔒 Necesitas Nivel ${reqLevel} para desbloquear esta zona.`);
+    return;
+  }
+  if (state.scrap < cost) {
+    showToast(`❌ Necesitas ${cost} ⚙️ Chatarra.`);
+    return;
+  }
+  state.scrap -= cost;
+  state.unlocked[plotKey] = true;
+  addXP(40);
+  showToast('🔓 ¡Nueva parcela desbloqueada!');
   saveState();
 }
 
-function upgradeBot(type) {
-  const lvlKey = type === 'scrap' ? 'scrapLvl' : 'solarLvl';
-  const cost = state.bots[lvlKey] * 50;
-  if (state.scrap >= cost) {
-    state.scrap -= cost;
-    state.bots[lvlKey] += 1;
-    saveState();
-  } else {
-    alert('No tienes suficiente Chatarra (⚙️).');
+// Recolección Manual
+function manualAction(type) {
+  if (type === 'scrap') {
+    state.inv.raw_scrap += 1;
+    state.scrap += 2;
+    addXP(5);
+  } else if (type === 'solar' && state.unlocked.solar) {
+    state.inv.solar_energy += 1;
+    addXP(8);
   }
+  saveState();
 }
 
-// Crafteo
+// Mejorar Extractores
+function upgradePlot(type) {
+  const key = type === 'scrap' ? 'scrapLvl' : 'solarLvl';
+  const baseCost = type === 'scrap' ? 50 : 80;
+  const cost = state.bots[key] * baseCost;
+
+  if (state.scrap < cost) {
+    showToast(`❌ Faltan ⚙️ (Cuesta ${cost} ⚙️)`);
+    return;
+  }
+  state.scrap -= cost;
+  state.bots[key] += 1;
+  addXP(25);
+  showToast(`⬆️ ¡Extractor mejorado a Nv.${state.bots[key]}!`);
+  saveState();
+}
+
+// Crafteo en Talleres
 function craftItem(item) {
-  const msg = document.getElementById('craft-msg');
   if (item === 'screws') {
-    if (state.inv.raw_scrap >= 5 && state.inv.solar_energy >= 2) {
+    if (state.inv.raw_scrap >= 5 && state.scrap >= 2) {
       state.inv.raw_scrap -= 5;
-      state.inv.solar_energy -= 2;
+      state.scrap -= 2;
       state.inv.screws += 1;
-      msg.textContent = '✅ ¡Tornillo fabricado!';
-    } else msg.textContent = '❌ Faltan materiales (5 Chatarra Bruta + 2 Energía).';
+      addXP(15);
+      showToast('🪛 ¡Tornillo fabricado! (+15 XP)');
+    } else showToast('❌ Requiere 5 🔩 y 2 ⚙️');
   } else if (item === 'batteries') {
-    if (state.inv.solar_energy >= 10 && state.inv.screws >= 3) {
-      state.inv.solar_energy -= 10;
+    if (state.inv.solar_energy >= 8 && state.inv.screws >= 3) {
+      state.inv.solar_energy -= 8;
       state.inv.screws -= 3;
       state.inv.batteries += 1;
-      msg.textContent = '✅ ¡Batería fabricada!';
-    } else msg.textContent = '❌ Faltan materiales (10 Energía + 3 Tornillos).';
+      addXP(30);
+      showToast('🔋 ¡Batería ensamblada! (+30 XP)');
+    } else showToast('❌ Requiere 8 ☀️ y 3 🪛');
   } else if (item === 'microchips') {
     if (state.inv.screws >= 5 && state.inv.batteries >= 2) {
       state.inv.screws -= 5;
       state.inv.batteries -= 2;
       state.inv.microchips += 1;
-      msg.textContent = '✅ ¡Microchip fabricado!';
-    } else msg.textContent = '❌ Faltan materiales (5 Tornillos + 2 Baterías).';
+      addXP(60);
+      showToast('💾 ¡Microchip creado! (+60 XP)');
+    } else showToast('❌ Requiere 5 🪛 y 2 🔋');
+  }
+  saveState();
+}
+// Proyecto Masterpiece (Mega-Autómata)
+function contributeMasterpiece() {
+  if (state.inv.microchips < 1) {
+    showToast('❌ Necesitas 1 💾 Microchip para aportar al proyecto.');
+    return;
+  }
+  state.inv.microchips -= 1;
+  state.masterpiece += 1;
+  addXP(50);
+
+  if (state.masterpiece >= 20) {
+    state.masterpiece = 0;
+    state.volts += 15.00;
+    showToast('🚀 ¡Mega-Autómata completado! Ganaste +15.00 ⚡ Voltios');
+  } else {
+    showToast(`🚀 ¡Aporte enviado! (${state.masterpiece}/20)`);
   }
   saveState();
 }
 
 // Mercado P2P
-const ITEM_NAMES = { screws: '🪛 Tornillos', batteries: '🔋 Baterías', microchips: '💾 Microchips' };
+const ITEM_LABELS = {
+  raw_scrap: '🔩 Chatarra Bruta',
+  solar_energy: '☀️ Energía Solar',
+  screws: '🪛 Tornillos',
+  batteries: '🔋 Baterías',
+  microchips: '💾 Microchips'
+};
 
 function createP2POrder() {
   const item = document.getElementById('sell-item').value;
   const qty = parseInt(document.getElementById('sell-qty').value);
   const price = parseFloat(document.getElementById('sell-price').value);
-  const msg = document.getElementById('market-msg');
 
-  if (qty <= 0 || price <= 0 || state.inv[item] < qty) {
-    msg.textContent = '❌ Cantidad inválida o no tienes suficientes piezas.';
+  if (isNaN(qty) || qty <= 0 || isNaN(price) || price <= 0 || state.inv[item] < qty) {
+    showToast('❌ Cantidad inválida o materiales insuficientes.');
     return;
   }
-
   state.inv[item] -= qty;
   state.marketOrders.unshift({
     id: Date.now(),
@@ -128,7 +210,7 @@ function createP2POrder() {
     qty,
     price
   });
-  msg.textContent = '✅ Oferta publicada en el Mercado P2P.';
+  showToast('✅ Oferta publicada en Mercado P2P');
   saveState();
 }
 
@@ -136,22 +218,20 @@ function buyP2POrder(id) {
   const idx = state.marketOrders.findIndex(o => o.id === id);
   if (idx === -1) return;
   const order = state.marketOrders[idx];
-  const msg = document.getElementById('market-msg');
 
   if (order.seller === state.username) {
-    // Cancelar propia orden
     state.inv[order.item] += order.qty;
     state.marketOrders.splice(idx, 1);
-    msg.textContent = '↩️ Orden cancelada y piezas devueltas.';
+    showToast('↩️ Orden cancelada.');
   } else {
     if (state.volts < order.price) {
-      msg.textContent = '❌ No tienes suficientes Voltios.';
+      showToast('❌ No tienes suficientes Voltios.');
       return;
     }
     state.volts -= order.price;
     state.inv[order.item] += order.qty;
     state.marketOrders.splice(idx, 1);
-    msg.textContent = `✅ Compraste ${order.qty}x ${ITEM_NAMES[order.item]} por ${order.price} Voltios.`;
+    showToast(`✅ Compraste ${order.qty}x ${ITEM_LABELS[order.item]}`);
   }
   saveState();
 }
@@ -159,62 +239,60 @@ function buyP2POrder(id) {
 // Perfil y Billetera Polygon
 document.getElementById('btn-save-wallet').addEventListener('click', () => {
   const wallet = document.getElementById('profile-wallet').value.trim();
-  const msg = document.getElementById('profile-msg');
   if (!wallet.startsWith('0x') || wallet.length !== 42) {
-    msg.textContent = '❌ Dirección inválida. Debe empezar por 0x y tener 42 caracteres.';
+    showToast('❌ Billetera inválida (debe iniciar con 0x y tener 42 caracteres).');
     return;
   }
   state.polygon_wallet = wallet;
-  msg.textContent = '✅ ¡Billetera Polygon guardada en tu perfil!';
+  showToast('✅ Billetera Polygon guardada en tu perfil.');
   saveState();
 });
 
-// Verificación de TX (Simulación lista para conectar a API Polygon / D1)
 function verifyDepositTX() {
   const tx = document.getElementById('deposit-tx').value.trim();
   const amount = parseFloat(document.getElementById('deposit-amount').value);
-  const msg = document.getElementById('wallet-msg');
 
   if (!tx.startsWith('0x') || tx.length < 20 || isNaN(amount) || amount <= 0) {
-    msg.textContent = '❌ Ingresa un TX Hash válido (0x...) y un monto mayor a 0.';
+    showToast('❌ Ingresa un TX Hash válido y un monto mayor a 0.');
     return;
   }
   if (state.usedTX.includes(tx)) {
-    msg.textContent = '❌ Este TX Hash ya fue reclamado anteriormente.';
+    showToast('❌ Este TX Hash ya fue utilizado.');
     return;
   }
-
   state.usedTX.push(tx);
-  const voltsAdded = amount * 100;
-  state.volts += voltsAdded;
-  msg.textContent = `✅ TX verificado. Se acreditaron +${voltsAdded.toFixed(2)} Voltios.`;
+  const volts = amount * 100;
+  state.volts += volts;
   document.getElementById('deposit-tx').value = '';
+  showToast(`✅ Depósito acreditado: +${volts.toFixed(2)} ⚡`);
   saveState();
 }
 
 function requestWithdraw() {
   const volts = parseFloat(document.getElementById('withdraw-volts').value);
-  const msg = document.getElementById('wallet-msg');
-
   if (!state.polygon_wallet) {
-    msg.textContent = '❌ Primero guarda tu billetera Polygon en la pestaña Mi Perfil.';
+    showToast('❌ Guarda tu billetera Polygon en Mi Perfil primero.');
     return;
   }
   if (isNaN(volts) || volts < 500 || volts > state.volts) {
-    msg.textContent = '❌ Mínimo 500 Voltios (5 USDT) o saldo insuficiente.';
+    showToast('❌ Mínimo 500 Voltios o saldo insuficiente.');
     return;
   }
-
   state.volts -= volts;
-  const usdt = (volts / 100).toFixed(2);
-  msg.textContent = `✅ Solicitud de retiro por ${usdt} USDT enviada a ${state.polygon_wallet}.`;
+  showToast(`✅ Retiro de ${(volts / 100).toFixed(2)} USDT enviado a tu billetera.`);
   saveState();
 }
 
-// Renderizar interfaz
+// Renderizar Pantalla
 function renderUI() {
   if (!state) return;
-  document.getElementById('ui-username').textContent = `(${state.username})`;
+
+  document.getElementById('ui-username').textContent = state.username;
+  document.getElementById('ui-level').textContent = state.level;
+  const xpNeeded = state.level * 100;
+  document.getElementById('ui-xp-text').textContent = `${state.xp}/${xpNeeded} XP`;
+  document.getElementById('ui-xp-fill').style.width = `${Math.min(100, (state.xp / xpNeeded) * 100)}%`;
+
   document.getElementById('ui-scrap').textContent = Math.floor(state.scrap);
   document.getElementById('ui-volts').textContent = state.volts.toFixed(2);
 
@@ -224,26 +302,40 @@ function renderUI() {
   document.getElementById('inv-batteries').textContent = state.inv.batteries;
   document.getElementById('inv-microchips').textContent = state.inv.microchips;
 
-  document.getElementById('bot-scrap-lvl').textContent = state.bots.scrapLvl;
-  document.getElementById('bot-scrap-rate').textContent = state.bots.scrapLvl;
-  document.getElementById('bot-scrap-cost').textContent = state.bots.scrapLvl * 50;
+  document.getElementById('mp-progress').textContent = state.masterpiece;
+  document.getElementById('mp-fill').style.width = `${(state.masterpiece / 20) * 100}%`;
 
-  document.getElementById('bot-solar-lvl').textContent = state.bots.solarLvl;
-  document.getElementById('bot-solar-rate').textContent = state.bots.solarLvl;
-  document.getElementById('bot-solar-cost').textContent = state.bots.solarLvl * 50;
+  ['solar', 'batteries', 'microchips'].forEach(key => {
+    const plot = document.getElementById(`plot-${key}`);
+    const lock = document.getElementById(`lock-${key}`);
+    if (state.unlocked[key]) {
+      plot.classList.remove('locked');
+      plot.classList.add('unlocked');
+      lock.classList.add('hidden');
+    }
+  });
+
+  document.getElementById('lvl-scrap').textContent = state.bots.scrapLvl;
+  document.getElementById('rate-scrap').textContent = state.bots.scrapLvl;
+  document.getElementById('cost-scrap').textContent = state.bots.scrapLvl * 50;
+
+  document.getElementById('lvl-solar').textContent = state.bots.solarLvl;
+  document.getElementById('rate-solar').textContent = state.bots.solarLvl;
+  document.getElementById('cost-solar').textContent = state.bots.solarLvl * 80;
 
   document.getElementById('profile-username').value = state.username;
   document.getElementById('profile-wallet').value = state.polygon_wallet;
   document.getElementById('ui-saved-wallet').textContent = state.polygon_wallet || 'No configurada (ve a Mi Perfil)';
 
-  const ordersContainer = document.getElementById('p2p-orders-list');
-  ordersContainer.innerHTML = state.marketOrders.map(o => `
+  const list = document.getElementById('p2p-orders-list');
+  list.innerHTML = state.marketOrders.map(o => `
     <div class="order-row">
       <div>
-        <strong>${o.qty}x ${ITEM_NAMES[o.item]}</strong> — <span class="hint">Vendedor: ${o.seller}</span>
+        <strong>${o.qty}x ${ITEM_LABELS[o.item]}</strong><br/>
+        <span class="hint">Vendedor: ${o.seller}</span>
       </div>
       <button class="btn small ${o.seller === state.username ? 'danger' : 'primary'}" onclick="buyP2POrder(${o.id})">
-        ${o.seller === state.username ? 'Cancelar' : `Comprar (${o.price} ⚡)`}
+        ${o.seller === state.username ? 'Cancelar' : `${o.price} ⚡`}
       </button>
     </div>
   `).join('');
@@ -254,11 +346,21 @@ function initGame() {
   document.getElementById('game-screen').classList.remove('hidden');
   renderUI();
 
-  // Producción automática cada segundo
   setInterval(() => {
-    state.inv.raw_scrap += state.bots.scrapLvl;
-    state.inv.solar_energy += state.bots.solarLvl;
-    saveState();
+    cycleTick += 25;
+    document.getElementById('prog-scrap').style.width = `${cycleTick}%`;
+    if (state.unlocked.solar) {
+      document.getElementById('prog-solar').style.width = `${cycleTick}%`;
+    }
+
+    if (cycleTick >= 100) {
+      cycleTick = 0;
+      state.inv.raw_scrap += state.bots.scrapLvl;
+      if (state.unlocked.solar) {
+        state.inv.solar_energy += state.bots.solarLvl;
+      }
+      saveState();
+    }
   }, 1000);
 }
 
