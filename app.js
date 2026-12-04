@@ -1,5 +1,5 @@
 const SUPABASE_URL = 'https://ayyvtttenzaoqgnvvrna.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_XBxeig-UF4WKDjkBQUsb-w_oqEpNB-w';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5eXZ0dHRlbnphb3FnbnZ2cm5hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDQ5MjcsImV4cCI6MjExMTk4MDkyN30.6DkltFm80KsUO5nnLDiq9ZDmKW9awt2cCi9tfvf3nI4';
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // Elementos UI
