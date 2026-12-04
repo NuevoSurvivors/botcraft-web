@@ -1,27 +1,20 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BotCraft — Fábrica de Robots & Economía P2P</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
-  <!-- PANTALLA DE ACCESO (LOGIN / REGISTRO) -->
+  <!-- PANTALLA DE ACCESO RÁPIDO -->
   <div id="auth-screen" class="container center-box">
     <div class="card auth-card">
       <div class="logo-bot">🤖</div>
       <h1>BotCraft</h1>
       <p class="subtitle">Construye autómatas, comercia P2P y gana USDT (Polygon)</p>
-
-      <input type="email" id="email" placeholder="Tu correo electrónico" />
-      <input type="password" id="password" placeholder="Contraseña (mín. 6 caracteres)" />
-
-      <div class="btn-group">
-        <button id="btn-login" class="btn primary">Iniciar Sesión</button>
-        <button id="btn-register" class="btn secondary">Crear Cuenta</button>
-      </div>
+      <input type="text" id="username-input" placeholder="Elige tu nombre de jugador" />
+      <button id="btn-start" class="btn primary">Entrar a la Fábrica</button>
       <p id="auth-msg" class="msg"></p>
     </div>
   </div>
@@ -29,70 +22,164 @@
   <!-- PANEL PRINCIPAL DEL JUEGO -->
   <div id="game-screen" class="hidden">
     <header class="topbar">
-      <div class="brand">🤖 <strong>BotCraft</strong></div>
+      <div class="brand">🤖 <strong>BotCraft</strong> <span class="user-tag" id="ui-username"></span></div>
       <div class="balances">
         <span class="badge scrap">⚙️ Chatarra: <strong id="ui-scrap">0</strong></span>
         <span class="badge volts">⚡ Voltios: <strong id="ui-volts">0.00</strong></span>
-        <button id="btn-logout" class="btn small danger">Salir</button>
+        <button id="btn-reset" class="btn small danger" title="Reiniciar partida local">Reiniciar</button>
       </div>
     </header>
 
     <nav class="tabs">
       <button class="tab-btn active" data-tab="tab-factory">🏭 Fábrica</button>
+      <button class="tab-btn" data-tab="tab-craft">🔧 Taller Crafteo</button>
       <button class="tab-btn" data-tab="tab-market">🤝 Mercado P2P</button>
       <button class="tab-btn" data-tab="tab-wallet">💎 Billetera USDT</button>
       <button class="tab-btn" data-tab="tab-profile">👤 Mi Perfil</button>
     </nav>
 
     <main class="container">
-      <!-- PESTAÑA 1: FÁBRICA (Se completará en Fase 2) -->
+      <!-- PESTAÑA 1: FÁBRICA Y ROBOTS -->
       <section id="tab-factory" class="tab-content active">
         <div class="card">
-          <h2>🏭 Tu Taller de Autómatas</h2>
-          <p>Bienvenido, <strong id="ui-username">Jugador</strong>. Aquí tus robots extraerán recursos y fabricarán piezas.</p>
+          <h2>🏭 Extracción de Recursos</h2>
+          <p class="hint">Tus robots recolectan materia prima cada segundo y también puedes extraer manualmente.</p>
+          
           <div class="inventory-grid">
-            <div class="item-box">🔩 Chatarra Bruta: <strong id="inv-scrap">0</strong></div>
-            <div class="item-box">☀️ Energía Solar: <strong id="inv-solar">0</strong></div>
+            <div class="item-box">
+              <div class="icon">🔩</div>
+              <div>Chatarra Bruta</div>
+              <strong id="inv-raw_scrap">0</strong>
+              <button class="btn small primary mt-8" onclick="collectManual('raw_scrap')">+1 Extraer</button>
+            </div>
+            <div class="item-box">
+              <div class="icon">☀️</div>
+              <div>Energía Solar</div>
+              <strong id="inv-solar_energy">0</strong>
+              <button class="btn small primary mt-8" onclick="collectManual('solar_energy')">+1 Captar</button>
+            </div>
+          </div>
+
+          <h3>🤖 Tus Robots Autómatas (Producción Pasiva)</h3>
+          <div class="robots-grid">
+            <div class="robot-card">
+              <div><strong>Robot Chatarrero Nv. <span id="bot-scrap-lvl">1</span></strong></div>
+              <p class="hint">Produce +<span id="bot-scrap-rate">1</span> Chatarra Bruta / seg</p>
+              <button class="btn secondary" onclick="upgradeBot('scrap')">Mejorar (<span id="bot-scrap-cost">50</span> ⚙️)</button>
+            </div>
+            <div class="robot-card">
+              <div><strong>Robot Solar Nv. <span id="bot-solar-lvl">1</span></strong></div>
+              <p class="hint">Produce +<span id="bot-solar-rate">1</span> Energía Solar / seg</p>
+              <button class="btn secondary" onclick="upgradeBot('solar')">Mejorar (<span id="bot-solar-cost">50</span> ⚙️)</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: TALLER DE CRAFTEO -->
+      <section id="tab-craft" class="tab-content hidden">
+        <div class="card">
+          <h2>🔧 Ensamblaje de Piezas</h2>
+          <p class="hint">Transforma materias primas en piezas avanzadas para vender en el Mercado P2P.</p>
+          
+          <div class="inventory-grid">
             <div class="item-box">🪛 Tornillos: <strong id="inv-screws">0</strong></div>
             <div class="item-box">🔋 Baterías: <strong id="inv-batteries">0</strong></div>
             <div class="item-box">💾 Microchips: <strong id="inv-microchips">0</strong></div>
           </div>
-          <p class="hint">En la Fase 2 activaremos los botones de recolección automática y crafteo.</p>
+
+          <div class="recipes-list">
+            <div class="recipe-row">
+              <div>
+                <strong>🪛 Fabricar Tornillos</strong>
+                <div class="hint">Costo: 5 Chatarra Bruta + 2 Energía Solar</div>
+              </div>
+              <button class="btn primary small" onclick="craftItem('screws')">Fabricar</button>
+            </div>
+            <div class="recipe-row">
+              <div>
+                <strong>🔋 Fabricar Batería</strong>
+                <div class="hint">Costo: 10 Energía Solar + 3 Tornillos</div>
+              </div>
+              <button class="btn primary small" onclick="craftItem('batteries')">Fabricar</button>
+            </div>
+            <div class="recipe-row">
+              <div>
+                <strong>💾 Fabricar Microchip</strong>
+                <div class="hint">Costo: 5 Tornillos + 2 Baterías</div>
+              </div>
+              <button class="btn primary small" onclick="craftItem('microchips')">Fabricar</button>
+            </div>
+          </div>
+          <p id="craft-msg" class="msg"></p>
         </div>
       </section>
 
-      <!-- PESTAÑA 2: MERCADO P2P (Se completará en Fase 2) -->
+      <!-- PESTAÑA 3: MERCADO P2P -->
       <section id="tab-market" class="tab-content hidden">
         <div class="card">
           <h2>🤝 Mercado P2P (Jugador a Jugador)</h2>
-          <p>Compra y vende materiales con otros jugadores usando Voltios (Comisión del sistema: 5%).</p>
-          <p class="hint">Listo para conectar en la Fase 2.</p>
+          <p class="hint">Vende tus piezas fabricadas por Voltios (Comisión del sistema: 5%) o compra recursos a otros jugadores.</p>
+
+          <div class="p2p-sell-box">
+            <h3>Publicar Oferta de Venta</h3>
+            <div class="sell-controls">
+              <select id="sell-item">
+                <option value="screws">🪛 Tornillos</option>
+                <option value="batteries">🔋 Baterías</option>
+                <option value="microchips">💾 Microchips</option>
+              </select>
+              <input type="number" id="sell-qty" placeholder="Cantidad" min="1" value="1" />
+              <input type="number" id="sell-price" placeholder="Precio total (Voltios)" min="0.1" step="0.1" value="1.0" />
+              <button class="btn primary" onclick="createP2POrder()">Publicar</button>
+            </div>
+          </div>
+
+          <h3>Órdenes Activas en el Mercado</h3>
+          <div id="p2p-orders-list" class="orders-list"></div>
+          <p id="market-msg" class="msg"></p>
         </div>
       </section>
 
-      <!-- PESTAÑA 3: BILLETERA USDT (Se completará en Fase 3) -->
+      <!-- PESTAÑA 4: BILLETERA USDT (POLYGON) -->
       <section id="tab-wallet" class="tab-content hidden">
         <div class="card">
-          <h2>💎 Depósitos y Retiros (Red Polygon)</h2>
-          <p><strong>100 Voltios = 1.00 USDT</strong></p>
-          <div class="wallet-info">
-            <p>Tu billetera de retiro guardada:</p>
-            <code id="ui-saved-wallet">No configurada (ve a Mi Perfil)</code>
+          <h2>💎 Billetera USDT (Red Polygon)</h2>
+          <p>Tasa fija: <strong>100 Voltios = 1.00 USDT</strong></p>
+
+          <div class="wallet-grid">
+            <div class="wallet-box">
+              <h3>📥 Depositar USDT</h3>
+              <p class="hint">Envía USDT (Red Polygon) a la billetera oficial y pega el TX Hash para acreditar Voltios:</p>
+              <code class="official-wallet">0x71C7656EC7ab88b098defB751B7401B5f6d8976F</code>
+              <input type="text" id="deposit-tx" placeholder="Pega aquí el TX Hash (0x...)" />
+              <input type="number" id="deposit-amount" placeholder="Monto enviado en USDT (ej. 5)" min="1" />
+              <button class="btn primary" onclick="verifyDepositTX()">Verificar TX y Acreditar</button>
+            </div>
+
+            <div class="wallet-box">
+              <h3>📤 Retirar USDT</h3>
+              <p class="hint">Mínimo de retiro: <strong>500 Voltios (5.00 USDT)</strong></p>
+              <p class="hint">Se enviará automáticamente a tu billetera guardada:</p>
+              <code id="ui-saved-wallet" class="official-wallet">No configurada (ve a Mi Perfil)</code>
+              <input type="number" id="withdraw-volts" placeholder="Cantidad de Voltios a retirar" min="500" />
+              <button class="btn secondary" onclick="requestWithdraw()">Solicitar Retiro</button>
+            </div>
           </div>
-          <p class="hint">En la Fase 3 activaremos la verificación automática de TX Hash y solicitud de retiro.</p>
+          <p id="wallet-msg" class="msg"></p>
         </div>
       </section>
 
-      <!-- PESTAÑA 4: PERFIL Y BILLETERA POLYGON -->
+      <!-- PESTAÑA 5: PERFIL -->
       <section id="tab-profile" class="tab-content hidden">
         <div class="card">
           <h2>👤 Perfil del Jugador</h2>
-          <label>Correo registrado:</label>
-          <input type="text" id="profile-email" disabled />
+          <label>Nombre de Usuario:</label>
+          <input type="text" id="profile-username" disabled />
 
           <label>Tu Billetera USDT (Red Polygon - 0x...):</label>
           <input type="text" id="profile-wallet" placeholder="Pega aquí tu dirección 0x... de Polygon" />
-          <p class="hint">⚠️ Asegúrate de que sea una dirección compatible con la red Polygon (POS). Quedará guardada para tus retiros.</p>
+          <p class="hint">⚠️ Quedará guardada en tu perfil para no tener que pegarla en cada retiro.</p>
 
           <button id="btn-save-wallet" class="btn primary">Guardar Billetera Polygon</button>
           <p id="profile-msg" class="msg"></p>
