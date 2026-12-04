@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BotCraft — Fábrica de Robots & Economía P2P</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+  <!-- PANTALLA DE ACCESO (LOGIN / REGISTRO) -->
+  <div id="auth-screen" class="container center-box">
+    <div class="card auth-card">
+      <div class="logo-bot">🤖</div>
+      <h1>BotCraft</h1>
+      <p class="subtitle">Construye autómatas, comercia P2P y gana USDT (Polygon)</p>
+
+      <input type="email" id="email" placeholder="Tu correo electrónico" />
+      <input type="password" id="password" placeholder="Contraseña (mín. 6 caracteres)" />
+
+      <div class="btn-group">
+        <button id="btn-login" class="btn primary">Iniciar Sesión</button>
+        <button id="btn-register" class="btn secondary">Crear Cuenta</button>
+      </div>
+      <p id="auth-msg" class="msg"></p>
+    </div>
+  </div>
+
+  <!-- PANEL PRINCIPAL DEL JUEGO -->
+  <div id="game-screen" class="hidden">
+    <header class="topbar">
+      <div class="brand">🤖 <strong>BotCraft</strong></div>
+      <div class="balances">
+        <span class="badge scrap">⚙️ Chatarra: <strong id="ui-scrap">0</strong></span>
+        <span class="badge volts">⚡ Voltios: <strong id="ui-volts">0.00</strong></span>
+        <button id="btn-logout" class="btn small danger">Salir</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="tab-factory">🏭 Fábrica</button>
+      <button class="tab-btn" data-tab="tab-market">🤝 Mercado P2P</button>
+      <button class="tab-btn" data-tab="tab-wallet">💎 Billetera USDT</button>
+      <button class="tab-btn" data-tab="tab-profile">👤 Mi Perfil</button>
+    </nav>
+
+    <main class="container">
+      <!-- PESTAÑA 1: FÁBRICA (Se completará en Fase 2) -->
+      <section id="tab-factory" class="tab-content active">
+        <div class="card">
+          <h2>🏭 Tu Taller de Autómatas</h2>
+          <p>Bienvenido, <strong id="ui-username">Jugador</strong>. Aquí tus robots extraerán recursos y fabricarán piezas.</p>
+          <div class="inventory-grid">
+            <div class="item-box">🔩 Chatarra Bruta: <strong id="inv-scrap">0</strong></div>
+            <div class="item-box">☀️ Energía Solar: <strong id="inv-solar">0</strong></div>
+            <div class="item-box">🪛 Tornillos: <strong id="inv-screws">0</strong></div>
+            <div class="item-box">🔋 Baterías: <strong id="inv-batteries">0</strong></div>
+            <div class="item-box">💾 Microchips: <strong id="inv-microchips">0</strong></div>
+          </div>
+          <p class="hint">En la Fase 2 activaremos los botones de recolección automática y crafteo.</p>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: MERCADO P2P (Se completará en Fase 2) -->
+      <section id="tab-market" class="tab-content hidden">
+        <div class="card">
+          <h2>🤝 Mercado P2P (Jugador a Jugador)</h2>
+          <p>Compra y vende materiales con otros jugadores usando Voltios (Comisión del sistema: 5%).</p>
+          <p class="hint">Listo para conectar en la Fase 2.</p>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 3: BILLETERA USDT (Se completará en Fase 3) -->
+      <section id="tab-wallet" class="tab-content hidden">
+        <div class="card">
+          <h2>💎 Depósitos y Retiros (Red Polygon)</h2>
+          <p><strong>100 Voltios = 1.00 USDT</strong></p>
+          <div class="wallet-info">
+            <p>Tu billetera de retiro guardada:</p>
+            <code id="ui-saved-wallet">No configurada (ve a Mi Perfil)</code>
+          </div>
+          <p class="hint">En la Fase 3 activaremos la verificación automática de TX Hash y solicitud de retiro.</p>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 4: PERFIL Y BILLETERA POLYGON -->
+      <section id="tab-profile" class="tab-content hidden">
+        <div class="card">
+          <h2>👤 Perfil del Jugador</h2>
+          <label>Correo registrado:</label>
+          <input type="text" id="profile-email" disabled />
+
+          <label>Tu Billetera USDT (Red Polygon - 0x...):</label>
+          <input type="text" id="profile-wallet" placeholder="Pega aquí tu dirección 0x... de Polygon" />
+          <p class="hint">⚠️ Asegúrate de que sea una dirección compatible con la red Polygon (POS). Quedará guardada para tus retiros.</p>
+
+          <button id="btn-save-wallet" class="btn primary">Guardar Billetera Polygon</button>
+          <p id="profile-msg" class="msg"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
